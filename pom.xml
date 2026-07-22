@@ -29,7 +29,7 @@
         <log4j.version>2.24.1</log4j.version>
         <commons.csv.version>1.11.0</commons.csv.version>
         <jbcrypt.version>0.4</jbcrypt.version>
-        <jackson.version>2.18.0</jackson.version>
+        <jackson.version>2.22.1</jackson.version>
         <commons.lang3.version>3.17.0</commons.lang3.version>
         <commons.io.version>2.17.0</commons.io.version>
 
