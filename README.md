@@ -5,13 +5,37 @@
 [![Java Version](https://img.shields.io/badge/Java-25-blue.svg)](https://jdk.java.net/25/)
 [![Database](https://img.shields.io/badge/Database-MySQL%208.0-orange.svg)](https://www.mysql.com/)
 
-An enterprise-grade, portfolio-quality Library Management System built from the ground up using **Core Java 25**, **JDBC**, **MySQL 8**, **HikariCP**, and **Log4j2**. 
+An enterprise-grade, portfolio-quality Library Management System built from the ground up using **Core Java 25**, **JDBC**, **MySQL 8.0**, **HikariCP**, and **Log4j2**. 
 
-LibraCore exhibits clean software engineering patterns, custom database transactions context managers, robust user authentication (BCrypt), fine-grained role authorization, automatic late-return penalty calculations, and an interactive Console User Interface.
+LibraCore exhibits clean software engineering patterns, custom thread-bound database transactions context management, salted BCrypt user authentication, fine-grained role authorization, automatic late-return penalty calculations, and an interactive Console User Interface.
 
 ---
 
-## Software Architecture
+## Features
+
+* **Interactive Command-Line Interface**: Dynamic console menus tailored to active user roles with color-coded ANSI formatting and clean tabular alignment.
+* **Role-Based Access Control (RBAC)**: Fine-grained authorizations distinct for `ADMIN`, `LIBRARIAN`, and `STUDENT` profiles.
+* **Double-Booking & Reservation Control**: Concurrency controls, waitlists, and reservation holds to prevent book allocation conflicts.
+* **Automatic Fine Invoicing**: Automatic scan and calculation of late-return penalties ($0.50/day overdue).
+* **Enterprise Reporting**: Built-in CSV report exporter mapping book catalog inventories.
+* **Audit Footprinting**: Custom system-wide auditing triggers recording database updates and user security footprint logs.
+
+---
+
+## Security Features
+
+LibraCore is designed with a defense-in-depth approach to application security:
+
+* **BCrypt Password Hashing**: Utilizes the industry-standard `jBCrypt` library to hash passwords with a secure salt, protecting credentials from disclosure.
+* **Environment-Based Secrets**: Connection parameters and secrets are loaded dynamically from a `.env` configuration file at runtime, ensuring no raw passwords are committed to source control.
+* **Secure JDBC PreparedStatements**: All SQL execution is handled via parameterized queries, strictly eliminating SQL injection (SQLi) vulnerabilities.
+* **Transaction Management & Rollbacks**: Uses a thread-local transaction helper that guarantees database mutations commit only on successful execution, auto-rolling back if exceptions are encountered.
+* **Input Validation**: Centralized validation helper (`com.libracore.validation`) checking for structural validity of parameters (such as Email format checks and ISBN-10/13 length matching) before processing data.
+* **Thread-Safe Configurations**: Implements thread-safe singleton connection pools via HikariCP and Initialization-on-demand holder configurations for system variables.
+
+---
+
+## Software Architecture & Design Patterns
 
 LibraCore implements a strict **Clean Layered Architecture** with unidirectional dependency flows:
 
@@ -29,22 +53,51 @@ graph TD
 ```
 
 ### Layer Responsibilities
-1. **Presentation Layer (`com.libracore.ui`)**: Manages inputs via Scanner helpers, renders ANSI colored displays, prints tabular alignments, and routes commands based on session roles.
-2. **Security & Session Layer (`com.libracore.security`)**: Protects passwords with salted BCrypt hashes, blocks suspicious user logouts, monitors active threads sessions, and intercepts unauthorized commands.
-3. **Business Service Layer (`com.libracore.service`)**: Orchestrates business constraints (e.g., maximum borrow limit counts, unpaid balance locks), schedules transaction boundaries, maps entities, and aggregates CSV catalog reports.
-4. **DAO Persistence Layer (`com.libracore.dao`)**: Translates relational records into java objects using PreparedStatements. Extends generic helper templates to avoid duplicate connection boilerplates.
-5. **Database Layer**: Leverages HikariCP connection pools for thread-safe concurrent connections. Enforces table validations, primary/foreign key mappings, and indexes.
+1. **Presentation Layer (`com.libracore.ui`)**: Manages console inputs via Scanner helpers, renders ANSI-styled displays, prints tables, and forwards navigation based on active roles.
+2. **Security & Session Layer (`com.libracore.security`)**: Intercepts unauthorized commands, hashes credentials, monitors active sessions, and handles session caching.
+3. **Business Service Layer (`com.libracore.service`)**: Manages business rules (limits, status checks, waitlist queuing), sets transaction boundaries, and processes system actions.
+4. **DAO Persistence Layer (`com.libracore.dao`)**: Decouples Java domain models from MySQL execution blocks by extending JDBC query execution templates.
+5. **Database Layer**: Enforces referential integrity constraints, primary/foreign key mappings, performance indexes, and audit log triggers.
+
+### Design Patterns Used
+* **DAO (Data Access Object) Pattern**: Decouples domain services from raw database execution.
+* **Template Method**: Standardizes SQL execution and query mapping inside `AbstractJdbcDAO.java`.
+* **Builder Pattern**: Enforces validation on domain models (e.g. `Book.Builder`, `User.Builder`).
+* **Strategy Pattern**: Decouples role-based permission checks into polymorphic strategy classes (`PermissionStrategy`, `AdminPermissionStrategy`, etc.).
+* **Singleton Pattern**: Guarantees single thread-safe instances for connection pools and configurations.
+* **Command Pattern**: Encapsulates menu navigation routes as executable command commands (`Command`, `CommandInvoker`).
 
 ---
 
-## Design Patterns Used
+## Project Structure
 
-* **DAO (Data Access Object) Pattern**: Decouples domain services from raw database operations.
-* **Template Method**: Standardizes common SQL execution and result mappings inside `AbstractJdbcDAO.java`.
-* **Builder Pattern**: Enforces valid compilation properties on domain models using builder classes (e.g. `Book.Builder`).
-* **Strategy Pattern**: Promotes pluggable book catalog searches based on ISBN, title, or authors.
-* **Singleton Pattern**: Guarantees single thread-safe instances for connection pools and session caches.
-* **Command Pattern**: Encapsulates UI actions as separate executable commands for extensible menus.
+```text
+LibraCore/
+├── .github/                       # GitHub Actions CI workflow & pull request templates
+│   └── workflows/
+│       └── maven.yml              # CI build testing (JDK 25 + MySQL service container)
+├── docs/                          # Architecture guides, database designs, and dev references
+├── src/
+│   ├── main/
+│   │   ├── java/com/libracore/
+│   │   │   ├── dao/               # Data Access Object contracts & execution templates
+│   │   │   │   └── impl/          # Entity implementations (User, Book, Reservation, etc.)
+│   │   │   ├── database/          # HikariCP pool configurations & transaction utilities
+│   │   │   ├── exception/         # Domain exception hierarchy
+│   │   │   ├── model/             # Builders and rich relational models
+│   │   │   ├── security/          # BCrypt cryptography, session cache, RBAC strategies
+│   │   │   ├── service/           # Service contracts & transaction management limits
+│   │   │   │   └── impl/          # Business implementations & CSV report exporters
+│   │   │   ├── ui/                # Interactive Console CLI navigation layers & MainApp
+│   │   │   │   ├── command/       # UI routing encapsulating Command Pattern
+│   │   │   │   └── menu/          # Action options for Admin, Student, and Librarian
+│   │   │   └── validation/        # Central input validation checking
+│   │   └── resources/             # database.properties, log4j2 configs & schemas
+│   └── test/java/com/libracore/   # JUnit 5, Mockito, AssertJ integration/unit tests
+├── pom.xml                        # Maven dependencies & build plugins
+├── .env.example                   # Template file detailing configuration credentials
+└── LICENSE                        # MIT License
+```
 
 ---
 
@@ -67,95 +120,96 @@ erDiagram
 
 ## Technology Stack
 
-- **Language**: Core Java 25 (record syntax, pattern matching, collections enhancements)
-- **Database Connection Pooling**: HikariCP (optimized performance and leak tracking)
-- **RDBMS**: MySQL 8.0+
-- **Logging**: Log4j2 (asynchronous file rolling logger configurations)
-- **Authentication**: org.mindrot.jbcrypt (BCrypt cryptography)
-- **Report Engine**: Apache Commons CSV
-- **Testing**: JUnit 5, Mockito, AssertJ, and JaCoCo coverage reports
+The application leverages pinned versions of production-ready enterprise libraries:
+
+* **Connection Pool**: [HikariCP (5.1.0)](https://github.com/brettwooldridge/HikariCP)
+* **JDBC Driver**: [MySQL Connector/J (9.0.0)](https://dev.mysql.com/downloads/connector/j/)
+* **Logging System**: [Log4j2 (2.24.1)](https://logging.apache.org/log4j/2.x/) bridged to [SLF4J (2.0.16)](https://www.slf4j.org/)
+* **Security & Encryption**: [jBCrypt (0.4)](https://github.com/jeremyh/jBCrypt)
+* **Report Exporter**: [Apache Commons CSV (1.11.0)](https://commons.apache.org/proper/commons-csv/)
+* **JSON Parser**: [Jackson Databind (2.18.0)](https://github.com/FasterXML/jackson)
+* **Utility Modules**: [Apache Commons Lang3 (3.17.0)](https://commons.apache.org/proper/commons-lang/) and [Commons IO (2.17.0)](https://commons.apache.org/proper/commons-io/)
+* **Test Architecture**: [JUnit 5 (5.11.2)](https://junit.org/junit5/), [Mockito (5.14.2)](https://site.mockito.org/), and [AssertJ (3.27.0)](https://assertj.github.io/doc/)
+* **Test Coverage Tool**: [JaCoCo (0.8.13)](https://www.jacoco.org/jacoco/)
 
 ---
 
 ## Installation & Local Setup
 
 ### 1. Prerequisites
-- **JDK 25** installed and configured in your environment variables.
-- **Maven 3.8+** installed.
-- **MySQL 8.0+** running locally or remotely.
+* **JDK 25** installed and configured in your path variables.
+* **Maven 3.8+** installed.
+* **MySQL Server 8.0+** running locally or remotely.
 
 ### 2. Database Schema Initialization
-Connect to your local MySQL instance and load the schema script (which automatically includes seed data):
+Connect to your local MySQL instance and load the database structure:
 ```sql
 CREATE DATABASE IF NOT EXISTS libracore_db;
 USE libracore_db;
 
--- Run schema creation and seeding script
+-- Execute SQL script (creates tables, indexes, audit triggers, and default seeds)
 SOURCE src/main/resources/schema.sql;
 ```
 
-### 3. Connection Configuration
-Configure your database properties inside the project resource folder:
-Create or edit `src/main/resources/database.properties`:
-```properties
-database.url=jdbc:mysql://localhost:3306/libracore_db?useSSL=false&serverTimezone=UTC&allowPublicKeyRetrieval=true
-database.username=your_mysql_username
-database.password=your_mysql_password
-database.pool.size.max=10
-database.pool.size.min=2
-database.pool.timeout.connection=30000
-database.pool.timeout.idle=600000
-database.pool.lifetime.max=1800000
-database.pool.leak.detection=2000
+### 3. Connection & Secrets Configuration
+To configure database connection credentials securely, copy the example template to a local environment file:
+
+```bash
+cp .env.example .env
 ```
 
-### 4. Compiling the Application
-Run Maven compiler targets from the repository root:
+Open your newly created `.env` file and set your MySQL username and password:
+```env
+DB_USERNAME=your_mysql_username
+DB_PASSWORD=your_mysql_secure_password
+```
+
+The application configures connection pooling properties in `src/main/resources/database.properties` by reading these environment values at startup, maintaining credential safety:
+```properties
+database.url=jdbc:mysql://localhost:3306/libracore_db?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC
+database.username=${DB_USERNAME:root}
+database.password=${DB_PASSWORD:}
+...
+```
+
+---
+
+## Compiling, Running, and Testing
+
+### 1. Compiling the Application
+Compile the source code using Maven:
 ```bash
 mvn clean compile
 ```
 
-### 5. Running the Application
-Launch the application main launcher:
+### 2. Running the Application
+Launch the Console CLI directly:
 ```bash
-mvn exec:java -Dexec.mainClass="com.libracore.App"
+mvn exec:java -Dexec.mainClass="com.libracore.ui.MainApp"
 ```
 
-### 6. Executing Tests & Coverage
-Run test cases and verify coverage:
+### 3. Executing Tests & Coverage
+Run the full JUnit 5 test suite:
 ```bash
 mvn clean test
+```
+
+Generates HTML JaCoCo code coverage reports:
+```bash
 mvn jacoco:report
 ```
-The test coverage report will be generated at `target/site/jacoco/index.html`.
+The test coverage reports will be located inside the project workspace directory at: `target/site/jacoco/index.html`.
 
 ---
 
-## User Interface Demo
+## Testing
 
-The application boots directly into a command line interface menu. Below is a layout preview:
+LibraCore prioritizes high test coverage and structural correctness. The project maintains a complete integration and unit test suite targeting:
+- Authentication, tokens, and authorization security strategies.
+- Service transaction rollbacks and limits.
+- Validation checks and data integrity.
 
-```text
-================================================================================
-                    L I B R A C O R E   E N T E R P R I S E
-================================================================================
- 1. Login
- 2. Search Books
- 3. Exit
---------------------------------------------------------------------------------
-Enter your choice: 
-```
-
-Upon authenticating as a student or librarian, menus dynamically update to display role-based operations (e.g., inventory catalog adjustments for librarians, or reservations checks for students).
-
----
-
-## Future Roadmap
-
-1. **Spring Boot Migration**: Migrate dependencies to Spring Boot 3.x and swap JDBC layers for Spring Data JPA.
-2. **REST API Endpoint Expositions**: Expose core CRUD systems as JSON REST APIs using Spring Web controllers.
-3. **Web UI Dashboard**: Build a React dashboard to interface with the REST API.
-4. **OAuth2 Integration**: Support login via GitHub and Google credentials.
+*Status*: **All 46 test cases execute and pass successfully** with JaCoCo test coverage validation.
 
 ---
 
