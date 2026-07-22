@@ -1,0 +1,42 @@
+# Target directories
+target/
+*.war
+*.ear
+*.zip
+*.tar.gz
+*.rar
+
+# Log files
+*.log
+logs/
+target/logs/
+
+# IDE configurations
+.idea/
+*.iml
+*.iws
+*.ipr
+.classpath
+.project
+.settings/
+.metadata/
+bin/
+tmp/
+.vscode/
+*.code-workspace
+.history/
+
+# OS specific files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Configuration secrets
+database.properties
+*.local.properties
+.env

@@ -1,0 +1,20 @@
+# Set default behavior to automatic text line ending normalization.
+* text=auto
+
+# Enforce standard LF line endings for coding and config files
+*.java text eol=lf
+*.xml text eol=lf
+*.sql text eol=lf
+*.properties text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.gitignore text eol=lf
+.editorconfig text eol=lf
+
+# Explicitly declare binary files to prevent corruption during commits
+*.jar binary
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
